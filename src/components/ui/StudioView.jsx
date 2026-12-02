@@ -1,6 +1,12 @@
 import { LuPencil } from 'react-icons/lu'
-import { IMAGE_LAYOUTS, LIST_STYLES, SECTION_SCHEMA, fmt, resolveEffectiveTheme, safeImageUrl, safeScopedCss, sectionTitle, tableCols, textStyleVars, youtubeEmbedUrl, youtubeWatchUrl } from '../../lib/jsonStudio'
+import { IMAGE_LAYOUTS, LIST_STYLES, SECTION_SCHEMA, fmt as fmtRaw, resolveEffectiveTheme, safeImageUrl, safeScopedCss, sectionTitle, tableCols, textStyleVars, youtubeEmbedUrl, youtubeWatchUrl } from '../../lib/jsonStudio'
 import { useTheme } from '../../context/ThemeContext'
+import { installCodeCopy } from '../../lib/codeCopy'
+import { codeCards } from '../../lib/richText'
+
+installCodeCopy()
+/** Read-only text → sanitised HTML; <pre><code> becomes a paper-style card with a language badge and a Copy button. */
+const fmt = (v) => codeCards(fmtRaw(v))
 
 /* Native (iframe-free) renderer for JSON Studio lessons. It prints the same classes studioCss() styles, so the builder artboard,
  * the student lesson page and the PDF all look identical. Every text goes through fmt() (sanitised HTML only). */

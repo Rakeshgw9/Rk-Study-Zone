@@ -39,8 +39,11 @@ import { SliderView, YoutubeView } from '../components/builder/MediaBlocks'
 import HeadingBgLayers from '../components/ui/HeadingBg'
 import SandboxFrame from '../components/ui/SandboxFrame'
 import StudioView from '../components/ui/StudioView'
-import { nativeStudio } from '../lib/jsonStudio'
+import { nativeStudio, studioFromJson } from '../lib/jsonStudio'
+import { exercisesOf } from '../lib/smartNotesConverter'
+import ExercisePractice from '../components/student/ExercisePractice'
 import TableView from '../components/ui/TableView'
+import CodePlaygroundPlayer from '../components/student/CodePlaygroundPlayer'
 import { useAuth } from '../context/AuthContext'
 import { usePrefs } from '../context/PrefsContext'
 import { frameProps } from '../lib/blockRender'
@@ -105,7 +108,7 @@ function NoteButton({ has, onClick }) {
   )
 }
 
-function BlockView({ block, sd, onDone, onOpenExam, onNote }) {
+function BlockView({ block, sd, onDone, onOpenExam, onNote, uid, portalId, preview = false, onPlaygroundSync }) {
   const seen = useCallback(() => onDone(block.id), [onDone, block.id])
   const [secs, setSecs] = useState(null) // number of sections found inside a custom HTML / JSON frame
   const notes = sd?.blockNotes || {}
@@ -125,6 +128,40 @@ function BlockView({ block, sd, onDone, onOpenExam, onNote }) {
   ) : null
   // JSON Studio lessons render natively (no iframe); classic JSON / custom HTML blocks keep their sandbox
   const studioNative = useMemo(() => (block.type === 'json' ? nativeStudio(block.data) : null), [block.type, block.data])
+
+  // Code Playground: the learner edits + runs the starter code; their code and notes are saved (device + optional studentData sync)
+  if (block.type === 'playground') {
+    return (
+      <section className="lesson-block playground" id={`b-${block.id}`}>
+        <CodePlaygroundPlayer block={block} uid={uid} portalId={portalId} preview={preview} remote={sd?.playground?.[block.id] || null} onSync={onPlaygroundSync} />
+        {blockBtn}
+        <SeenSentinel onSeen={seen} />
+      </section>
+    )
+  }
+
+  // PDF / Text to JSON: the generated bilingual notes (paper-style code cards included) + a collapsible practice exercise right below them
+  if (block.type === 'pdfToJson') {
+    const n = studioFromJson(block.data?.json)
+    return (
+      <section className={`lesson-block json studio pdf-to-json`} id={`b-${block.id}`}>
+        {n ? (
+          <StudioView
+            sections={n.sections}
+            theme={n.theme}
+            textStyle={n.textStyle}
+            blockId={block.id}
+            full
+            noteKeys={sectionKeys}
+            onNote={onNote ? (x) => onNote({ blockId: block.id, key: noteKeyOf(block.id, x.key), title: x.title || blockLabelText(block) }) : undefined}
+          />
+        ) : null}
+        <ExercisePractice exercises={exercisesOf(block.data?.json)} />
+        {n && n.sections.length < 2 && blockBtn}
+        <SeenSentinel onSeen={seen} />
+      </section>
+    )
+  }
 
   if (block.type === 'table') {
     return (
@@ -523,6 +560,19 @@ export default function LessonPage() {
   useEffect(() => {
     if (cur) setNoteText(sd?.notes?.[cur.chapter.id] || '')
   }, [cur?.chapter.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Code Playground → the learner's own code + notes follow them in studentData (null removes the block's copy)
+  const onPlaygroundSync = useCallback(
+    (blockId, saved) =>
+      update((p) => {
+        const next = { ...(p.playground || {}) }
+        if (saved) next[blockId] = saved
+        else if (blockId in next) delete next[blockId]
+        else return p
+        return { ...p, playground: next }
+      }),
+    [update]
+  )
 
   const markDone = useCallback(
     (blockId) =>
@@ -955,6 +1005,10 @@ export default function LessonPage() {
                   onDone={prefs.autoComplete ? markDone : noop}
                   onOpenExam={openExam}
                   onNote={openNote}
+                  uid={user?.uid}
+                  portalId={portalId}
+                  preview={isDraft}
+                  onPlaygroundSync={onPlaygroundSync}
                 />
               ))
             )}

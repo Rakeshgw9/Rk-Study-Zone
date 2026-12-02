@@ -33,6 +33,10 @@ export function blockHeadingText(block) {
       return clean(d.title)
     case 'youtube': case 'slider':
       return clean(d.heading)
+    case 'playground':
+      return clean(d.title)
+    case 'pdfToJson':
+      return clean(d.title)
     case 'json': {
       try { const j = JSON.parse(d.json || '{}'); const pick = (v) => (typeof v === 'string' ? v : '')
         const t = richToText(pick(j?.title) || pick((Array.isArray(j?.sections) ? j.sections : []).find((x) => x && pick(x.heading))?.heading)); if (t) return t } catch { /* invalid JSON while typing */ }

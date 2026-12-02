@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LuImage, LuLink, LuPalette } from 'react-icons/lu'
 import { execRich, queryRich } from '../../lib/editBridge'
-import { escapeText, fromEditable, richHtml, sanitizeHtml } from '../../lib/richText'
+import { installCodeCopy } from '../../lib/codeCopy'
+import { escapeText, fromEditable, richHtml, richHtmlView, sanitizeHtml } from '../../lib/richText'
 import { uploadImage } from '../../services/storageService'
 import { Field } from './Controls'
 
 /* ------------------------------------------------------------------ context: ONE toolbar for every compatible block */
+installCodeCopy() // one document-level listener for the Copy button of every <pre><code> card
 const noop = () => false
 const Ctx = createContext({ target: null, state: {}, setTarget: () => {}, setState: () => {}, exec: noop })
 // eslint-disable-next-line react-refresh/only-export-components
@@ -68,7 +70,7 @@ export function RichEditable({ as: Tag = 'div', value, onCommit, placeholder, cl
     if (v !== emitted.current) { emitted.current = v; onCommit?.(v) }
   }
   useEffect(() => () => clearTimeout(timer.current), [])
-  if (!editable) return <Tag className={className} style={style} dangerouslySetInnerHTML={{ __html: richHtml(value) }} {...rest} />
+  if (!editable) return <Tag className={className} style={style} dangerouslySetInnerHTML={{ __html: richHtmlView(value) }} {...rest} />
   return (
     <Tag ref={ref} className={`${className || ''} rt-editable`} style={style} contentEditable suppressContentEditableWarning spellCheck={false} data-placeholder={placeholder} role="textbox" aria-multiline={!singleLine}
       onFocus={(e) => { setTarget({ kind: 'local', el: ref.current }); onFocus?.(e) }}
@@ -87,7 +89,8 @@ export function RichEditable({ as: Tag = 'div', value, onCommit, placeholder, cl
 
 /** Read-only rich text (student page / previews). Always sanitised. */
 export function RichHtml({ as: Tag = 'div', value, className, style, ...rest }) {
-  return <Tag className={className} style={style} dangerouslySetInnerHTML={{ __html: richHtml(value) }} {...rest} />
+  const html = useMemo(() => richHtmlView(value), [value])
+  return <Tag className={className} style={style} dangerouslySetInnerHTML={{ __html: html }} {...rest} />
 }
 
 /** Labelled form field that uses the same editor + toolbar (used in the properties panel). */

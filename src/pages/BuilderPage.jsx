@@ -33,6 +33,7 @@ import { ProgressButton } from '../components/ui/Loaders'
 import { byteLength } from '../lib/sizeMeter'
 import { progressLabel } from '../lib/saveStatus'
 import AddBlockModal from '../components/builder/AddBlockModal'
+import PrepMaterialsModal from '../components/builder/PrepMaterialsModal'
 import ChapterModal from '../components/builder/ChapterModal'
 import { HtmlCenter, HtmlProps } from '../components/builder/HtmlBlockEditor'
 import { JsonCenter, JsonProps } from '../components/builder/JsonBlockEditor'
@@ -40,6 +41,8 @@ import { McqCenter, McqProps } from '../components/builder/McqBlockEditor'
 import { SliderCenter, SliderProps, YoutubeCenter, YoutubeProps } from '../components/builder/MediaBlocks'
 import { ReadyBlockCenter, ReadyBlockProps } from '../components/builder/ReadyBlockEditor'
 import { OcrProps } from '../components/builder/ImageToTextBlock'
+import { PlaygroundCenter, PlaygroundProps } from '../components/builder/PlaygroundBlockEditor'
+import { PdfToJsonCenter, PdfToJsonProps } from '../components/builder/PdfToJsonBlockEditor'
 import { TableCenter, TableProps } from '../components/builder/TableBlockEditor'
 import { RichTextProvider } from '../components/ui/RichText'
 import { validateTable } from '../lib/table'
@@ -78,6 +81,8 @@ const EDITORS = {
   'heading-example': [ReadyBlockCenter, ReadyBlockProps],
   'multi-heading': [ReadyBlockCenter, ReadyBlockProps],
   'image-to-text': [ReadyBlockCenter, OcrProps],
+  playground: [PlaygroundCenter, PlaygroundProps],
+  pdfToJson: [PdfToJsonCenter, PdfToJsonProps],
 }
 
 /**
@@ -95,6 +100,7 @@ export function isRichTextBlock(block) {
     'multi-heading',
     'image-to-text',
     'table',
+    'playground', // concept notes use the same formatting toolbar
   ]
   if (block.type === 'json') return !!studioFromJson(block.data?.json) // JSON Studio text is formatted with the same toolbar
   return supported.includes(block.type)
@@ -583,6 +589,7 @@ export default function BuilderPage() {
   /* ---------- actions ---------- */
   const act = {
     createUnit: () => setModal({ unit: true }),
+    openPrepMaterials: () => setModal({ prepMaterials: true }),
     editUnit: (u) => setModal({ unit: true, editUnit: u }),
     addChapter: (unitId) => setModal({ chapter: true, unitId }),
     editChapter: (ch, u) => setModal({ chapter: true, unitId: u.id, editChapter: ch }),
@@ -878,7 +885,7 @@ export default function BuilderPage() {
   }
 
   const [, Props] = block ? EDITORS[block.type] : []
-  const EDITOR_TYPES = ['html', 'json', 'mcq', 'table']
+  const EDITOR_TYPES = ['html', 'json', 'mcq', 'table', 'playground', 'pdfToJson']
   const collapseLeft = (
     <button
       type="button"
@@ -902,7 +909,20 @@ export default function BuilderPage() {
     </button>
   )
 
+  // PDF / Text to JSON → put the generated blocks right below the block being edited (same chapter, undo-able like any other change)
+  const insertBlocksBelow = (blocks, message) => {
+    if (!block || !chapter || !blocks?.length) return
+    commitWorking()
+    const ch = findChapter(contentRef.current, chapter.id).chapter
+    if (!ch) return
+    const at = ch.blocks.findIndex((x) => x.id === block.id)
+    const start = at < 0 ? ch.blocks.length : at + 1
+    blocks.forEach((b, i) => apply({ type: 'addBlock', chapterId: chapter.id, block: b, index: start + i }))
+    toast(message || `${blocks.length} block${blocks.length === 1 ? '' : 's'} added`)
+  }
+
   const edProps = {
+    onInsertBlocks: insertBlocksBelow,
     block,
     setBlock,
     setData,
@@ -1390,6 +1410,15 @@ export default function BuilderPage() {
             show={true}
             onClose={() => setModal({})}
             onAdd={addBlock}
+          />
+        )}
+        {modal.prepMaterials && (
+          <PrepMaterialsModal
+            show={true}
+            onClose={() => setModal({})}
+            portalId={portalId}
+            portalName={portal?.name}
+            user={user}
           />
         )}
         <ProfileCompleteModal show={profileGate} onClose={() => setProfileGate(false)} reason="Add your specialization before publishing — students see it on your portal." />

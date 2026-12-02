@@ -63,6 +63,14 @@ service cloud.firestore {
       }
     }
 
+    // ---- portalMaterials/{portalId} — Admin/owner-only Prep Materials vault (CMS only) ----
+    match /portalMaterials/{portalId} {
+      allow read, write: if canEditPortal(portalId);
+      match /items/{itemId} {
+        allow read, write: if canEditPortal(portalId);
+      }
+    }
+
     // ---- portalSyllabus/{portalId} — optional syllabus file (stored in small parts) ----
     match /portalSyllabus/{portalId} {
       allow read: if signedIn();

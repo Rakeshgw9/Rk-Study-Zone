@@ -10,7 +10,7 @@
  *   by normalizeToSections(); they are never rewritten until the author chooses to upgrade.
  * Pure string/array code (no DOM) so it also runs in the student page, PDF export and tests.
  */
-import { escAttr, escapeText, hasMarkup, sanitizeHtml } from './richText'
+import { escAttr, escapeText, fencedToHtml, hasFence, hasMarkup, sanitizeHtml } from './richText'
 
 /* ---------------------------------------------------------------- themes */
 const th = (id, label, mode, bg, surface, text, heading, accent, border) => ({ id, label, mode, bg, surface, text, heading, accent, border })
@@ -734,13 +734,18 @@ export const kindLabel = (f) => (f.kind === 'enum' ? f.values.map((v) => `"${v}"
 /** Stored text → safe inline HTML (supports **bold**, ==highlight==, `code`, line breaks and sanitised HTML) */
 export function fmt(t = '') {
   const raw = str(t)
-  const clean = hasMarkup(raw) ? sanitizeHtml(raw) : escapeText(raw)
+  // Text may carry ```fenced``` code blocks → <pre><code>; <pre> blocks (typed or fenced) are parked so markdown marks and <br> never touch code
+  const clean = hasFence(raw) ? fencedToHtml(raw, (t) => (hasMarkup(t) ? sanitizeHtml(t) : escapeText(t)))
+    : hasMarkup(raw) ? sanitizeHtml(raw) : escapeText(raw)
+  const pres = []
+  const parked = clean.replace(/<pre\b[\s\S]*?<\/pre>/gi, (m) => { pres.push(m); return `\u0001${pres.length - 1}\u0001` })
   // Markdown-style marks may only touch TEXT: tags (and their attributes, e.g. href="a==b==c") are parked first, then put back
   const tags = []
-  let s = clean.replace(/<[^>]*>/g, (m) => { tags.push(m); return `\u0000${tags.length - 1}\u0000` })
+  let s = parked.replace(/<[^>]*>/g, (m) => { tags.push(m); return `\u0000${tags.length - 1}\u0000` })
   s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/==(.+?)==/g, '<mark>$1</mark>').replace(/`([^`]+?)`/g, '<code>$1</code>')
   s = s.replace(/\u0000(\d+)\u0000/g, (_, k) => tags[Number(k)] ?? '')
-  return s.replace(/\r?\n/g, '<br>')
+  s = s.replace(/\r?\n/g, '<br>')
+  return pres.length ? s.replace(/\u0001(\d+)\u0001/g, (_, k) => pres[Number(k)] ?? '') : s
 }
 
 /** Static HTML for the PDF export and the classic frame path (the student page and builder render the same classes natively with React). */

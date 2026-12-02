@@ -17,6 +17,10 @@ export const PACKAGE_PRESETS = [
   { id: 'aos-js', name: 'AOS Scroll JS', type: 'js', url: 'https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js', init: 'window.AOS&&AOS.init({once:true})' },
   { id: 'swiper-css', name: 'Swiper Slider CSS', type: 'css', url: 'https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css' },
   { id: 'swiper-js', name: 'Swiper Slider JS', type: 'js', url: 'https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js' },
+  // Code Playground — React JSX runs in the sandbox through these three (in this order: React, ReactDOM, then Babel).
+  { id: 'react-umd', name: 'React 18', type: 'js', url: 'https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.development.js' },
+  { id: 'react-dom-umd', name: 'ReactDOM 18', type: 'js', url: 'https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.development.js' },
+  { id: 'babel-standalone', name: 'Babel Standalone (JSX)', type: 'js', url: 'https://cdn.jsdelivr.net/npm/@babel/standalone@7.24.7/babel.min.js' },
   { id: 'font-odia', name: 'Noto Sans Oriya (ଓଡ଼ିଆ font)', type: 'css', url: 'https://fonts.googleapis.com/css2?family=Noto+Sans+Oriya:wght@400;600;700&display=swap' },
 ]
 

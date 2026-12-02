@@ -24,6 +24,8 @@ import builderHero from '../../assets/builder-hero.jpg'
 import { unitStats } from '../../lib/content'
 import { blockTypeLabel, plural } from '../../lib/blockLabel'
 import { ReadyBlockView } from './ReadyBlockEditor'
+import { PlaygroundSummary } from './PlaygroundBlockEditor'
+import { PdfToJsonSummary } from './PdfToJsonBlockEditor'
 import McqPlayer from '../mcq/McqPlayer'
 import SandboxFrame from '../ui/SandboxFrame'
 import StudioView from '../ui/StudioView'
@@ -558,6 +560,8 @@ function ChapterBlockContent({ block, onEditData, onUploadImage, editor }) {
     )
   }
   if (block.type === 'table') return <TableView data={block.data} />
+  if (block.type === 'playground') return <PlaygroundSummary block={block} />
+  if (block.type === 'pdfToJson') return <PdfToJsonSummary block={block} />
   if (block.type === 'youtube') return <YoutubeView block={block} preview />
   if (block.type === 'slider') return <SliderView block={block} preview />
   if (block.type === 'json') {

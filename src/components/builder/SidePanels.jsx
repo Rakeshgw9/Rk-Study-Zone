@@ -1,4 +1,4 @@
-import { LuArrowDown, LuArrowUp, LuBookOpen, LuCheck, LuCirclePlus, LuCopy, LuLayers, LuMove, LuPalette, LuRocket, LuSettings, LuTrash2, LuWandSparkles } from 'react-icons/lu'
+import { LuArrowDown, LuArrowUp, LuBookOpen, LuCheck, LuCirclePlus, LuCopy, LuLayers, LuMove, LuNotebookPen, LuPalette, LuRocket, LuSettings, LuTrash2, LuWandSparkles } from 'react-icons/lu'
 
 export function SetupGuide({ content, published, headRight }) {
   const units = content.units.length
@@ -88,6 +88,7 @@ export function ChapterActions({ unit, chapter, index, act, headRight, onCloseDr
       <Action icon={<LuCopy />} label="Duplicate Chapter" sub="Copy with all blocks" onClick={run(() => act.duplicate('chapter', chapter.id))} />
       <Action icon={<LuMove />} label="Move Chapter" sub={posSub} onClick={() => onCloseDrawer?.()} right={<MoveBtns upOff={!hasValidPos || resolvedIdx <= 0} downOff={!hasValidPos || resolvedIdx >= total - 1} onUp={run(() => act.move('chapter', unit.id, resolvedIdx, resolvedIdx - 1))} onDown={run(() => act.move('chapter', unit.id, resolvedIdx, resolvedIdx + 1))} />} />
       <Action danger icon={<LuTrash2 />} label="Delete Chapter" sub="Remove chapter and its blocks" onClick={run(() => act.remove('chapter', chapter.id))} />
+      <Action icon={<LuNotebookPen />} label="Prep Materials" sub="Save notes, JSON guides & references" onClick={run(() => act.openPrepMaterials?.())} />
     </div>
   )
 }

@@ -231,3 +231,32 @@
     justify-content: center;
   }
 }
+
+/* ============================================================
+   Code Playground block (builder editor + chapter preview)
+   Uses the shared theme tokens, so dark and light themes both work.
+   ============================================================ */
+.playground-editor .pg-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; padding: 10px 14px 0; }
+.playground-editor .pg-notes { padding: 0 14px 14px; }
+.playground-editor .pg-preview .pg-frame { margin: 0 10px; border: 1px solid var(--c-line); border-radius: 10px; overflow: hidden; background: #fff; }
+/* JavaScript Console preset: the iframe must still run (display:none would stop it loading), but nothing visual is shown */
+.pg-hidden-frame { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; clip-path: inset(50%); }
+.playground-editor .pg-hint { display: flex; gap: 6px; align-items: center; margin: 4px 14px 12px; color: var(--c-muted, #94a3b8); font-size: .84rem; }
+.pg-console .pg-con-badge { padding: 0 7px; border-radius: 999px; font-size: .72rem; font-weight: 700; }
+.pg-console .pg-con-badge.err { background: rgba(220, 38, 38, .18); color: #f87171; }
+.pg-console .pg-con-badge.warn { background: rgba(245, 158, 11, .18); color: #fbbf24; }
+
+.pg-summary { border: 1px solid var(--c-line); border-radius: 12px; padding: 14px; background: var(--c-raise); }
+.pg-summary-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.pg-chip { padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; border: 1px solid var(--c-line); color: var(--c-muted, #94a3b8); }
+.pg-summary-notes { margin-bottom: 10px; }
+.pg-summary-code { margin: 0; padding: 10px 12px; border-radius: 8px; background: #0b1220; color: #cbd5e1; font: 12.5px/1.5 'JetBrains Mono', Consolas, monospace; overflow: auto; max-height: 260px; white-space: pre-wrap; }
+
+/* "Add Block" modal art */
+.ab-art.ready-art .ra-playground { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 8px; gap: 4px; height: 44px; }
+.ab-art.ready-art .ra-playground i { display: block; border-radius: 4px; background: #456b9e; width: auto; height: auto; }
+.ab-art.ready-art .ra-playground b { grid-column: 1 / -1; display: block; border-radius: 3px; background: #0b1220; border: 1px solid #456b9e; }
+
+@media (max-width: 767.98px) {
+  .playground-editor .pg-fields { grid-template-columns: 1fr; }
+}

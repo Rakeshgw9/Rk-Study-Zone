@@ -14,8 +14,8 @@ import { linter, lintGutter } from '@codemirror/lint'
 import { CSS_DOCS, HTML_DOCS, JS_DOCS, JSON_KEYS, SNIPPETS, UNITS, collectNames, lintCssProps, lintHtml } from '../../lib/codeHints'
 import { abbrBefore, expandEmmet } from '../../lib/emmet'
 
-const langs = { html: () => html({ autoCloseTags: true, matchClosingTags: true }), css: () => css(), js: () => javascript(), json: () => json() }
-const DOCS = { css: CSS_DOCS, js: JS_DOCS, html: HTML_DOCS }
+const langs = { html: () => html({ autoCloseTags: true, matchClosingTags: true }), css: () => css(), js: () => javascript(), jsx: () => javascript({ jsx: true }), json: () => json() }
+const DOCS = { css: CSS_DOCS, js: JS_DOCS, jsx: JS_DOCS, html: HTML_DOCS }
 
 /* ---- completion sources (added through language data, so they work next to the built-in HTML / CSS / JS completions) ---- */
 const snippetSource = (lang) => {
@@ -130,7 +130,7 @@ export default function CodeEditor({ value, onChange, lang = 'html', height = '2
     const sources = []
     if (lang === 'html') { ext.push(Prec.high(keymap.of([{ key: 'Tab', run: emmetTab }]))); sources.push(snippetSource('html'), htmlAttrSource(() => refs.current.getCss?.())) }
     if (lang === 'css') { ext.push(colorPicker); sources.push(snippetSource('css'), cssNamesSource(() => refs.current.getHtml?.()), unitSource) }
-    if (lang === 'js') { ext.push(javascriptLanguage.data.of({ autocomplete: scopeCompletionSource(globalThis) })); sources.push(snippetSource('js')) }
+    if (lang === 'js' || lang === 'jsx') { ext.push(javascriptLanguage.data.of({ autocomplete: scopeCompletionSource(globalThis) })); sources.push(snippetSource('js')) }
     if (lang === 'json') sources.push(jsonKeySource(jsonKeys || JSON_KEYS))
     ext.push(EditorState.languageData.of(() => sources.map((s) => ({ autocomplete: s }))))
     ext.push(keymap.of([indentWithTab]))

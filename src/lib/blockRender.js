@@ -1,6 +1,7 @@
 import { DEFAULT_JSON_DISPLAY, DEFAULT_JSON_STYLE, LESSON_JS, hasFormula, hasLessonMcq, lessonCss, renderLessonHtml, validateLessonJson } from './jsonLesson'
 import { PACKAGE_PRESETS } from './packages'
 import { tagImages } from './editBridge'
+import { playgroundFrameProps } from './playground'
 import { normalizeToSections, renderStudioHtml, studioCss } from './jsonStudio'
 
 const BI = { id: 'bootstrap-icons', name: 'Bootstrap Icons', type: 'css', url: 'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css' }
@@ -30,6 +31,9 @@ export function htmlBlockStyleCss(style = {}) {
 export function frameProps(block, opts = {}) {
   if (!block) return null
   const d = block.data || {}
+  if (block.type === 'playground') return playgroundFrameProps(d)
+  // PDF / Text to JSON keeps a JSON Studio lesson in data.json → the same frame props as a JSON Content block (PDF export + fallbacks)
+  if (block.type === 'pdfToJson') return frameProps({ ...block, type: 'json', data: { json: d.json || '', packages: [], customCss: '', customJs: '' } }, opts)
   if (block.type === 'html') {
     const assets = d.assets || []
     let html = opts.editImages ? tagImages(d.html || '') : (d.html || '')

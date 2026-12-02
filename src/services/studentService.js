@@ -14,7 +14,8 @@ const notifyEnrolment = (user, portal) => {
 /*
   enrollments/{uid}_{portalId}  { uid, portalId, ownerId, name, email, createdAt, lastLoginAt }
   studentData/{uid}_{portalId}  { uid, portalId, completed:{blockId:true}, notes:{chapterId:text}, blockNotes:{key:{chapterId,blockId,label,text,updatedAt}},
-                                  bookmarks:[chapterId], attempts:{blockId:n}, scores:{blockId:{...}}, lastChapterId }
+                                  bookmarks:[chapterId], attempts:{blockId:n}, scores:{blockId:{...}}, lastChapterId,
+                                  playground:{blockId:{code:{html,css,js}, notes, updatedAt}}   (optional — Code Playground: the student's own code + notes) }
 */
 const sKey = (uid, pid) => `rk_demo_student_${uid}_${pid}`
 const eKey = 'rk_demo_enrollments'

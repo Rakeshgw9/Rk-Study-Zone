@@ -11,6 +11,8 @@ import './styles/loadingUx.css'
 import './styles/discovery.css'
 import './styles/notifications.css'
 import './styles/chat.css'
+import './styles/phase2.css'
+import './styles/prepAndSyllabus.css'
 import App from './App.jsx'
 
 

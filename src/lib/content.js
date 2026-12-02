@@ -4,6 +4,8 @@ import { STUDIO_TEMPLATE } from './jsonStudio'
 import { DEFAULT_JSON_DISPLAY, DEFAULT_JSON_STYLE, SAMPLE_LESSON, countLessonMedia, validateLessonJson } from './jsonLesson'
 import { validateQuestions } from './mcq'
 import { DEFAULT_MCQ_DISPLAY, DEFAULT_MCQ_EXAM, DEFAULT_MCQ_RESULT, DEFAULT_MCQ_SETTINGS, SAMPLE_QUESTIONS } from './mcq'
+import { defaultPlaygroundData } from './playground'
+import { defaultPdfToJsonData } from './smartNotesConverter'
 import { DEFAULT_TABLE_OPTIONS, DEFAULT_TABLE_STYLE, SAMPLE_TABLE, validateTable } from './table'
 
 /* Portal → Unit → Chapter → Blocks (ordered) */
@@ -24,6 +26,8 @@ export const BLOCK_TYPES = {
   'heading-example': { label: 'Heading & Example', sub: 'Worked example', short: 'EX' },
   'multi-heading': { label: 'Multiple Heading Sections', sub: 'H1–H6 sections', short: 'H1–H6' },
   'image-to-text': { label: 'Image to Text', sub: 'Book page photo / PDF → editable text', short: 'OCR' },
+  playground: { label: 'Code Playground', sub: 'Interactive code practice & notes', short: 'CODE' },
+  pdfToJson: { label: 'PDF / Text to JSON', sub: 'Convert PDF or notes into Odia+English JSON & auto exercises', short: 'P2J' },
 }
 
 export const SAMPLE_HTML = `<div class="lesson-card">
@@ -73,6 +77,8 @@ export function newBlock(type) {
   }
   if (type === 'youtube') return { ...base, title: 'YouTube Video', data: { ...YOUTUBE_DEFAULTS } }
   if (type === 'slider') return { ...base, title: 'Image Slider', data: { ...SLIDER_DEFAULTS, slides: [] } }
+  if (type === 'playground') return { ...base, title: BLOCK_TYPES.playground.label, data: defaultPlaygroundData('web') }
+  if (type === 'pdfToJson') return { ...base, title: BLOCK_TYPES.pdfToJson.label, data: defaultPdfToJsonData() }
 
 
 if (type === 'html') {
@@ -247,6 +253,7 @@ export function validateContent(content) {
       if (b.type === 'json') { const v = validateLessonJson(b.data.json); if (!v.ok) errors.push(`${where}: ${v.errors[0].message}`) }
       if (b.type === 'mcq') { if (!b.data.questions.length) errors.push(`${where}: no questions.`); else { const qe = validateQuestions(b.data.questions); if (qe.length) errors.push(`${where}: ${qe[0]}`) } }
       if (b.type === 'table') { const te = validateTable(b.data); if (te.length) errors.push(`${where}: ${te[0]}`) }
+      if (b.type === 'pdfToJson' && String(b.data?.json || '').trim()) { const v = validateLessonJson(b.data.json); if (!v.ok) errors.push(`${where}: ${v.errors[0].message}`) }
     }))
   })
   return errors
