@@ -7304,3 +7304,96 @@ border-image: linear-gradient(
   .rk-code pre { white-space: pre-wrap !important; word-break: break-word; }
   .rk-code pre code { width: auto !important; }
 }
+
+
+/* ============================================================
+   RK Study Zone — UI & Mobile Fixes (Sidebar Tree + Real-Device Study Tools Drawer)
+   ============================================================ */
+
+/* Screenshot 1 & 2: Remove grip space, push right actions flush right, extend visible unit/chapter title */
+.tree-row {
+  gap: 6px;
+  padding: 8px 4px 8px 8px;
+}
+.tree-row.unit {
+  padding: 8px 4px 8px 8px;
+}
+.tree-row.chapter {
+  padding: 7px 4px 7px 8px;
+}
+.tree-row.block {
+  padding: 6px 4px 6px 8px;
+}
+.tree-row .unit-ico {
+  width: 30px;
+  height: 30px;
+  font-size: 1rem;
+  border-radius: 8px;
+}
+.tree-row .tree-label-wrap {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.tree-row .t {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.28;
+  word-break: break-word;
+}
+.tree-row .tree-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.tree-row .icon-mini {
+  width: 22px;
+  height: 26px;
+  font-size: 0.92rem;
+  border-radius: 6px;
+}
+.tree-row .tree-row-actions .kebab {
+  margin-left: -2px;
+}
+
+/* Screenshot 4 & 5: Fix real mobile device Study Tools & MCQs drawer card clipping */
+@media (max-width: 991.98px) {
+  .st-side {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+  }
+  .st-side-body {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding: 14px 14px calc(120px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .st-side .st-card,
+  .st-side .st-card:nth-child(2),
+  .st-side .st-card:last-child {
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+    height: auto !important;
+    min-height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .st-side .tools,
+  .st-side .tools button,
+  .st-side .tools-syllabus,
+  .st-side .st-mcq-exam-list,
+  .st-side .st-mcq-exam-item {
+    flex-shrink: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+}

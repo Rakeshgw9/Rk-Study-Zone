@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
-  LuChevronRight,
   LuCircle,
   LuEraser,
   LuPencil,
@@ -53,11 +53,12 @@ function SquareIcon() {
 }
 
 /**
- * Floating Teaching & Annotation Toolbar (Change 2)
- * Allows teachers and students to draw, highlight, annotate with text, shapes and arrows
- * directly over the lesson content. Annotations scroll seamlessly with lesson content.
+ * Floating Teaching & Annotation Toolbar
+ * Full-screen portal overlay so drawing, highlighting, shapes, arrows and text annotations
+ * work everywhere across the screen (lesson canvas, sidebars, headers, modals, and full-screen exam).
+ * Closing cleanly resets active drawing mode, hides overlays, and restores normal interaction.
  */
-export default function TeachingToolbar({ containerRef }) {
+export default function TeachingToolbar() {
   const [activeTool, setActiveTool] = useState('pointer') // pointer | pen | highlighter | text | arrow | rect | circle | eraser
   const [color, setColor] = useState('#ef4444')
   const [strokeWidth, setStrokeWidth] = useState(3)
@@ -65,22 +66,99 @@ export default function TeachingToolbar({ containerRef }) {
   const [colorMenuOpen, setColorMenuOpen] = useState(false)
   const [strokeMenuOpen, setStrokeMenuOpen] = useState(false)
 
-  // Elements: array of { id, type, points, text, x, y, w, h, color, width, opacity }
+  // Elements: array of { id, type, points, text, x, y, x1, y1, x2, y2, color, width, opacity, fontSize }
   const [elements, setElements] = useState([])
-  const [undoStack, setUndoStack] = useState([]) // array of elements snapshots
+  const [undoStack, setUndoStack] = useState([])
   const [redoStack, setRedoStack] = useState([])
   const [currentElement, setCurrentElement] = useState(null)
   const [activeTextId, setActiveTextId] = useState(null)
 
   const isDrawing = useRef(false)
+  const currentRef = useRef(null)
+  const elementsRef = useRef(elements)
   const svgRef = useRef(null)
 
-  // Record history snapshot before mutating
-  const pushHistory = (newElems) => {
-    setUndoStack((prev) => [...prev.slice(-25), elements])
+  useEffect(() => {
+    elementsRef.current = elements
+  }, [elements])
+
+  useEffect(() => {
+    currentRef.current = currentElement
+  }, [currentElement])
+
+  const isAnnotating = !collapsed && activeTool !== 'pointer'
+
+  // Prevent accidental page text selection globally whenever a drawing tool is active
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    if (isAnnotating) {
+      document.body.classList.add('rk-annotating')
+      window.getSelection?.()?.removeAllRanges?.()
+    } else {
+      document.body.classList.remove('rk-annotating')
+    }
+    return () => {
+      document.body.classList.remove('rk-annotating')
+    }
+  }, [isAnnotating])
+
+  const pushHistory = useCallback((newElems) => {
+    setUndoStack((prev) => [...prev.slice(-25), elementsRef.current])
     setRedoStack([])
     setElements(newElems)
-  }
+  }, [])
+
+  const finishDrawing = useCallback(() => {
+    if (!isDrawing.current) return
+    isDrawing.current = false
+    const active = currentRef.current
+    if (active) {
+      pushHistory([...elementsRef.current, active])
+      currentRef.current = null
+      setCurrentElement(null)
+    }
+  }, [pushHistory])
+
+  // Complete drawing even if pointer is released outside the viewport/SVG
+  useEffect(() => {
+    if (!isAnnotating) return undefined
+    const onEnd = () => finishDrawing()
+    window.addEventListener('pointerup', onEnd)
+    window.addEventListener('pointercancel', onEnd)
+    window.addEventListener('blur', onEnd)
+    return () => {
+      window.removeEventListener('pointerup', onEnd)
+      window.removeEventListener('pointercancel', onEnd)
+      window.removeEventListener('blur', onEnd)
+    }
+  }, [isAnnotating, finishDrawing])
+
+  // Close everything cleanly: toolbar, active tool, dropdown menus, in-progress strokes, and overlay
+  const closeToolbar = useCallback(() => {
+    isDrawing.current = false
+    currentRef.current = null
+    setCurrentElement(null)
+    setActiveTextId(null)
+    setActiveTool('pointer')
+    setColorMenuOpen(false)
+    setStrokeMenuOpen(false)
+    setCollapsed(true)
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('rk-annotating')
+    }
+  }, [])
+
+  // Allow Escape key to close Study Tools cleanly
+  useEffect(() => {
+    if (collapsed) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !e.target?.closest?.('.teaching-text-input')) {
+        closeToolbar()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [collapsed, closeToolbar])
 
   const undo = () => {
     if (undoStack.length === 0) return
@@ -103,9 +181,9 @@ export default function TeachingToolbar({ containerRef }) {
     pushHistory([])
   }
 
-  // Get coords relative to the SVG / container
+  // Viewport-relative coords for full-screen fixed overlay
   const getCoords = (e) => {
-    if (!svgRef.current) return { x: 0, y: 0 }
+    if (!svgRef.current) return { x: e.clientX, y: e.clientY }
     const rect = svgRef.current.getBoundingClientRect()
     return {
       x: e.clientX - rect.left,
@@ -113,14 +191,22 @@ export default function TeachingToolbar({ containerRef }) {
     }
   }
 
-  const handleMouseDown = (e) => {
-    if (activeTool === 'pointer') return
-    if (e.target.closest('.teaching-text-input')) return
+  const handlePointerDown = (e) => {
+    if (collapsed || activeTool === 'pointer') return
+    if (e.button && e.button !== 0) return
+    if (e.target.closest?.('.teaching-text-input') || e.target.closest?.('.teaching-floating-toolbar')) return
+
+    // Stop browser text selection immediately
+    e.preventDefault()
+    window.getSelection?.()?.removeAllRanges?.()
+    setColorMenuOpen(false)
+    setStrokeMenuOpen(false)
 
     const { x, y } = getCoords(e)
 
     if (activeTool === 'eraser') {
-      const id = e.target.getAttribute('data-annotation-id')
+      const targetNode = e.target.closest?.('[data-annotation-id]')
+      const id = targetNode?.getAttribute('data-annotation-id')
       if (id) {
         pushHistory(elements.filter((el) => el.id !== id))
       }
@@ -142,19 +228,24 @@ export default function TeachingToolbar({ containerRef }) {
       return
     }
 
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+    } catch { /* ignore */ }
+
     isDrawing.current = true
+    let nextEl = null
 
     if (activeTool === 'pen' || activeTool === 'highlighter') {
-      setCurrentElement({
+      nextEl = {
         id: 'draw_' + Date.now(),
         type: activeTool,
         points: [{ x, y }],
         color,
         width: activeTool === 'highlighter' ? strokeWidth * 3.5 : strokeWidth,
         opacity: activeTool === 'highlighter' ? 0.38 : 1,
-      })
+      }
     } else if (activeTool === 'arrow') {
-      setCurrentElement({
+      nextEl = {
         id: 'arrow_' + Date.now(),
         type: 'arrow',
         x1: x,
@@ -163,9 +254,9 @@ export default function TeachingToolbar({ containerRef }) {
         y2: y,
         color,
         width: strokeWidth,
-      })
+      }
     } else if (activeTool === 'rect') {
-      setCurrentElement({
+      nextEl = {
         id: 'rect_' + Date.now(),
         type: 'rect',
         x1: x,
@@ -174,9 +265,9 @@ export default function TeachingToolbar({ containerRef }) {
         y2: y,
         color,
         width: strokeWidth,
-      })
+      }
     } else if (activeTool === 'circle') {
-      setCurrentElement({
+      nextEl = {
         id: 'circle_' + Date.now(),
         type: 'circle',
         x1: x,
@@ -185,33 +276,46 @@ export default function TeachingToolbar({ containerRef }) {
         y2: y,
         color,
         width: strokeWidth,
+      }
+    }
+
+    currentRef.current = nextEl
+    setCurrentElement(nextEl)
+  }
+
+  const handlePointerMove = (e) => {
+    if (!isDrawing.current || !currentRef.current) return
+    e.preventDefault()
+    const { x, y } = getCoords(e)
+
+    if (currentRef.current.type === 'pen' || currentRef.current.type === 'highlighter') {
+      setCurrentElement((prev) => {
+        if (!prev) return prev
+        const updated = { ...prev, points: [...prev.points, { x, y }] }
+        currentRef.current = updated
+        return updated
+      })
+    } else if (
+      currentRef.current.type === 'arrow' ||
+      currentRef.current.type === 'rect' ||
+      currentRef.current.type === 'circle'
+    ) {
+      setCurrentElement((prev) => {
+        if (!prev) return prev
+        const updated = { ...prev, x2: x, y2: y }
+        currentRef.current = updated
+        return updated
       })
     }
   }
 
-  const handleMouseMove = (e) => {
-    if (!isDrawing.current || !currentElement) return
-    const { x, y } = getCoords(e)
-
-    if (currentElement.type === 'pen' || currentElement.type === 'highlighter') {
-      setCurrentElement((prev) => ({
-        ...prev,
-        points: [...prev.points, { x, y }],
-      }))
-    } else if (currentElement.type === 'arrow' || currentElement.type === 'rect' || currentElement.type === 'circle') {
-      setCurrentElement((prev) => ({
-        ...prev,
-        x2: x,
-        y2: y,
-      }))
-    }
-  }
-
-  const handleMouseUp = () => {
-    if (!isDrawing.current || !currentElement) return
-    isDrawing.current = false
-    pushHistory([...elements, currentElement])
-    setCurrentElement(null)
+  const handlePointerUp = (e) => {
+    try {
+      if (e?.currentTarget?.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId)
+      }
+    } catch { /* ignore */ }
+    finishDrawing()
   }
 
   const getPathData = (points) => {
@@ -224,7 +328,7 @@ export default function TeachingToolbar({ containerRef }) {
   }
 
   const renderArrow = (el) => {
-    const { x1, y1, x2, y2, color, width, id } = el
+    const { x1, y1, x2, y2, color: strokeColor, width, id } = el
     const headLength = Math.max(12, width * 3)
     const angle = Math.atan2(y2 - y1, x2 - x1)
     const arrowX1 = x2 - headLength * Math.cos(angle - Math.PI / 6)
@@ -239,20 +343,20 @@ export default function TeachingToolbar({ containerRef }) {
           y1={y1}
           x2={x2}
           y2={y2}
-          stroke={color}
+          stroke={strokeColor}
           strokeWidth={width}
           strokeLinecap="round"
         />
         <polygon
           points={`${x2},${y2} ${arrowX1},${arrowY1} ${arrowX2},${arrowY2}`}
-          fill={color}
+          fill={strokeColor}
         />
       </g>
     )
   }
 
   const renderRect = (el) => {
-    const { x1, y1, x2, y2, color, width, id } = el
+    const { x1, y1, x2, y2, color: strokeColor, width, id } = el
     const x = Math.min(x1, x2)
     const y = Math.min(y1, y2)
     const w = Math.abs(x2 - x1)
@@ -266,7 +370,7 @@ export default function TeachingToolbar({ containerRef }) {
         width={w}
         height={h}
         fill="transparent"
-        stroke={color}
+        stroke={strokeColor}
         strokeWidth={width}
         rx={4}
         className="annotation-shape"
@@ -275,7 +379,7 @@ export default function TeachingToolbar({ containerRef }) {
   }
 
   const renderCircle = (el) => {
-    const { x1, y1, x2, y2, color, width, id } = el
+    const { x1, y1, x2, y2, color: strokeColor, width, id } = el
     const cx = (x1 + x2) / 2
     const cy = (y1 + y2) / 2
     const rx = Math.abs(x2 - x1) / 2
@@ -289,16 +393,16 @@ export default function TeachingToolbar({ containerRef }) {
         rx={rx}
         ry={ry}
         fill="transparent"
-        stroke={color}
+        stroke={strokeColor}
         strokeWidth={width}
         className="annotation-shape"
       />
     )
   }
 
-  return (
+  const ui = (
     <>
-      {/* 1. Floating Annotation Toolbar */}
+      {/* 1. Floating Annotation Toolbar (always above overlay & modals) */}
       <aside
         className={`teaching-floating-toolbar ${collapsed ? 'is-collapsed' : ''}`}
         aria-label="Teaching and Annotation Toolbar"
@@ -514,154 +618,161 @@ export default function TeachingToolbar({ containerRef }) {
 
             <span className="tt-sep" aria-hidden="true" />
 
-            {/* Collapse */}
+            {/* Close Everything */}
             <button
               type="button"
-              className="tt-btn"
-              onClick={() => {
-                setCollapsed(true)
-                setColorMenuOpen(false)
-                setStrokeMenuOpen(false)
-              }}
-              title="Collapse Toolbar"
-              aria-label="Collapse Toolbar"
+              className="tt-btn tt-close-btn"
+              onClick={closeToolbar}
+              title="Close Study Tools (exits drawing mode and hides annotations)"
+              aria-label="Close Study Tools"
             >
-              <LuChevronRight />
+              <LuX />
             </button>
           </div>
         )}
       </aside>
 
-      {/* 2. Annotation SVG Overlay positioned over lesson content */}
-      <svg
-        ref={svgRef}
-        className={`teaching-annotation-overlay ${activeTool !== 'pointer' ? 'active-drawing' : ''}`}
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '100%',
-          pointerEvents: activeTool === 'pointer' ? 'none' : 'auto',
-          cursor:
-            activeTool === 'eraser'
-              ? 'cell'
-              : activeTool === 'text'
-              ? 'text'
-              : activeTool === 'pointer'
-              ? 'default'
-              : 'crosshair',
-          zIndex: 10,
-        }}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-      >
-        {elements.map((el) => {
-          if (el.type === 'pen' || el.type === 'highlighter') {
-            return (
-              <path
-                key={el.id}
-                data-annotation-id={el.id}
-                d={getPathData(el.points)}
-                fill="none"
-                stroke={el.color}
-                strokeWidth={el.width}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity={el.opacity || 1}
-                className="annotation-path"
-              />
-            )
-          }
-          if (el.type === 'arrow') return renderArrow(el)
-          if (el.type === 'rect') return renderRect(el)
-          if (el.type === 'circle') return renderCircle(el)
-          return null
-        })}
-
-        {currentElement && (
-          <>
-            {(currentElement.type === 'pen' || currentElement.type === 'highlighter') && (
-              <path
-                d={getPathData(currentElement.points)}
-                fill="none"
-                stroke={currentElement.color}
-                strokeWidth={currentElement.width}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity={currentElement.opacity || 1}
-              />
-            )}
-            {currentElement.type === 'arrow' && renderArrow(currentElement)}
-            {currentElement.type === 'rect' && renderRect(currentElement)}
-            {currentElement.type === 'circle' && renderCircle(currentElement)}
-          </>
-        )}
-      </svg>
-
-      {/* 3. Text annotations overlay */}
-      <div
-        className="teaching-text-container"
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '100%',
-          pointerEvents: 'none',
-          zIndex: 11,
-        }}
-      >
-        {elements
-          .filter((el) => el.type === 'text')
-          .map((txt) => (
-            <div
-              key={txt.id}
-              style={{
-                position: 'absolute',
-                left: txt.x,
-                top: txt.y,
-                pointerEvents: activeTool !== 'pointer' ? 'auto' : 'none',
-              }}
-              className="teaching-text-bubble"
-            >
-              {activeTextId === txt.id ? (
-                <input
-                  type="text"
-                  autoFocus
-                  className="teaching-text-input"
-                  defaultValue={txt.text}
-                  style={{ color: txt.color, fontSize: txt.fontSize }}
-                  onBlur={(e) => {
-                    const val = e.target.value.trim() || 'Note'
-                    pushHistory(
-                      elements.map((el) => (el.id === txt.id ? { ...el, text: val } : el))
-                    )
-                    setActiveTextId(null)
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.target.blur()
-                  }}
+      {/* 2. Full-Viewport Annotation SVG Overlay (works everywhere, hidden cleanly when closed) */}
+      {!collapsed && (
+        <svg
+          ref={svgRef}
+          className={`teaching-annotation-overlay ${activeTool !== 'pointer' ? 'active-drawing' : ''}`}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            width: '100vw',
+            height: '100dvh',
+            pointerEvents: activeTool === 'pointer' ? 'none' : 'auto',
+            touchAction: activeTool === 'pointer' ? 'auto' : 'none',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+            cursor:
+              activeTool === 'eraser'
+                ? 'cell'
+                : activeTool === 'text'
+                ? 'text'
+                : activeTool === 'pointer'
+                ? 'default'
+                : 'crosshair',
+            zIndex: 2100,
+          }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+        >
+          {elements.map((el) => {
+            if (el.type === 'pen' || el.type === 'highlighter') {
+              return (
+                <path
+                  key={el.id}
+                  data-annotation-id={el.id}
+                  d={getPathData(el.points)}
+                  fill="none"
+                  stroke={el.color}
+                  strokeWidth={el.width}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity={el.opacity || 1}
+                  className="annotation-path"
                 />
-              ) : (
-                <span
-                  style={{ color: txt.color, fontSize: txt.fontSize }}
-                  onClick={() => {
-                    if (activeTool === 'eraser') {
-                      pushHistory(elements.filter((el) => el.id !== txt.id))
-                    } else if (activeTool === 'text' || activeTool === 'pen') {
-                      setActiveTextId(txt.id)
-                    }
-                  }}
-                  className="teaching-text-span"
-                >
-                  {txt.text}
-                </span>
+              )
+            }
+            if (el.type === 'arrow') return renderArrow(el)
+            if (el.type === 'rect') return renderRect(el)
+            if (el.type === 'circle') return renderCircle(el)
+            return null
+          })}
+
+          {currentElement && (
+            <>
+              {(currentElement.type === 'pen' || currentElement.type === 'highlighter') && (
+                <path
+                  d={getPathData(currentElement.points)}
+                  fill="none"
+                  stroke={currentElement.color}
+                  strokeWidth={currentElement.width}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity={currentElement.opacity || 1}
+                />
               )}
-            </div>
-          ))}
-      </div>
+              {currentElement.type === 'arrow' && renderArrow(currentElement)}
+              {currentElement.type === 'rect' && renderRect(currentElement)}
+              {currentElement.type === 'circle' && renderCircle(currentElement)}
+            </>
+          )}
+        </svg>
+      )}
+
+      {/* 3. Full-Viewport Text Annotations Overlay (hidden cleanly when closed) */}
+      {!collapsed && (
+        <div
+          className="teaching-text-container"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            width: '100vw',
+            height: '100dvh',
+            pointerEvents: 'none',
+            zIndex: 2101,
+          }}
+        >
+          {elements
+            .filter((el) => el.type === 'text')
+            .map((txt) => (
+              <div
+                key={txt.id}
+                style={{
+                  position: 'absolute',
+                  left: txt.x,
+                  top: txt.y,
+                  pointerEvents: activeTool !== 'pointer' ? 'auto' : 'none',
+                }}
+                className="teaching-text-bubble"
+              >
+                {activeTextId === txt.id ? (
+                  <input
+                    type="text"
+                    autoFocus
+                    className="teaching-text-input"
+                    defaultValue={txt.text}
+                    style={{ color: txt.color, fontSize: txt.fontSize }}
+                    onBlur={(e) => {
+                      const val = e.target.value.trim() || 'Note'
+                      pushHistory(
+                        elements.map((el) => (el.id === txt.id ? { ...el, text: val } : el))
+                      )
+                      setActiveTextId(null)
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.target.blur()
+                    }}
+                  />
+                ) : (
+                  <span
+                    style={{ color: txt.color, fontSize: txt.fontSize }}
+                    onClick={() => {
+                      if (activeTool === 'eraser') {
+                        pushHistory(elements.filter((el) => el.id !== txt.id))
+                      } else if (activeTool === 'text' || activeTool === 'pen') {
+                        setActiveTextId(txt.id)
+                      }
+                    }}
+                    className="teaching-text-span"
+                  >
+                    {txt.text}
+                  </span>
+                )}
+              </div>
+            ))}
+        </div>
+      )}
     </>
   )
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(ui, document.body)
+  }
+  return ui
 }

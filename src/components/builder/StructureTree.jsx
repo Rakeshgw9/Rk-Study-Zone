@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LuArrowDown, LuArrowUp, LuBookOpen, LuChevronDown, LuChevronRight, LuCirclePlus, LuCopy, LuEllipsisVertical, LuGripVertical, LuListTree, LuPlus, LuSearch, LuSquarePen, LuTrash2 } from 'react-icons/lu'
+import { LuArrowDown, LuArrowUp, LuBookOpen, LuChevronDown, LuChevronRight, LuCirclePlus, LuCopy, LuEllipsisVertical, LuListTree, LuPlus, LuSearch, LuSquarePen, LuTrash2 } from 'react-icons/lu'
 import { BLOCK_TYPES } from '../../lib/content'
 import { SECTION_SCHEMA, sectionTitle, studioSectionList } from '../../lib/jsonStudio'
 import { blockBadge, blockHeading, plural } from '../../lib/blockLabel'
@@ -132,26 +132,28 @@ export default function StructureTree({
                 className={`tree-row unit ${sel.unitId === u.id && !sel.chapterId ? 'on' : ''}`}
                 data-unit-row={u.id}
                 style={{ '--c': u.color }}
+                title={u.title}
                 onClick={() => onSelect({ unitId: u.id }, 'tree')}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => e.key === 'Enter' && onSelect({ unitId: u.id }, 'tree')}
               >
-                <LuGripVertical className="grip d-none d-lg-block" aria-hidden="true" />
                 <span className="unit-ico"><IconOf name={u.icon} /></span>
-                <span className="min-w-0 flex-grow-1">
+                <span className="min-w-0 flex-grow-1 tree-label-wrap">
                   <span className="t">{u.title}</span>
                   <span className="s">{plural(u.chapters.length, 'chapter')}</span>
                 </span>
-                <button type="button" className="icon-mini" onClick={(e) => { e.stopPropagation(); toggleUnit(u.id) }} aria-label={unitOpen(u.id) ? 'Collapse' : 'Expand'}>{unitOpen(u.id) ? <LuChevronDown /> : <LuChevronRight />}</button>
-                <Kebab label={`Unit options for ${u.title}`} items={[
-                  { label: 'Edit Unit', icon: <LuSquarePen />, onClick: () => act.editUnit(u) },
-                  { label: 'Add Chapter', icon: <LuPlus />, onClick: () => act.addChapter(u.id) },
-                  { label: 'Duplicate', icon: <LuCopy />, onClick: () => act.duplicate('unit', u.id) },
-                  { label: 'Move Up', icon: <LuArrowUp />, disabled: ui === 0, onClick: () => act.move('unit', 'root', ui, ui - 1) },
-                  { label: 'Move Down', icon: <LuArrowDown />, disabled: ui === content.units.length - 1, onClick: () => act.move('unit', 'root', ui, ui + 1) },
-                  { label: 'Delete Unit', icon: <LuTrash2 />, danger: true, onClick: () => act.remove('unit', u.id) },
-                ]} />
+                <span className="tree-row-actions">
+                  <button type="button" className="icon-mini" onClick={(e) => { e.stopPropagation(); toggleUnit(u.id) }} aria-label={unitOpen(u.id) ? 'Collapse' : 'Expand'}>{unitOpen(u.id) ? <LuChevronDown /> : <LuChevronRight />}</button>
+                  <Kebab label={`Unit options for ${u.title}`} items={[
+                    { label: 'Edit Unit', icon: <LuSquarePen />, onClick: () => act.editUnit(u) },
+                    { label: 'Add Chapter', icon: <LuPlus />, onClick: () => act.addChapter(u.id) },
+                    { label: 'Duplicate', icon: <LuCopy />, onClick: () => act.duplicate('unit', u.id) },
+                    { label: 'Move Up', icon: <LuArrowUp />, disabled: ui === 0, onClick: () => act.move('unit', 'root', ui, ui - 1) },
+                    { label: 'Move Down', icon: <LuArrowDown />, disabled: ui === content.units.length - 1, onClick: () => act.move('unit', 'root', ui, ui + 1) },
+                    { label: 'Delete Unit', icon: <LuTrash2 />, danger: true, onClick: () => act.remove('unit', u.id) },
+                  ]} />
+                </span>
               </div>
 
               {unitOpen(u.id) && (
@@ -162,27 +164,28 @@ export default function StructureTree({
                         className={`tree-row chapter ${sel.chapterId === ch.id ? 'is-active-ch' : 'is-inactive-ch'} ${sel.chapterId === ch.id && !sel.blockId ? 'on' : ''}`}
                         data-chapter-row={ch.id}
                         style={{ '--c': ch.color }}
+                        title={ch.title}
                         onClick={() => onSelect({ unitId: u.id, chapterId: ch.id }, 'tree')}
                         role="button"
                         tabIndex={0}
                         onKeyDown={(e) => e.key === 'Enter' && onSelect({ unitId: u.id, chapterId: ch.id }, 'tree')}
                       >
-                        <LuGripVertical className="grip d-none d-lg-block" aria-hidden="true" />
                         <span className="ch-ico"><LuBookOpen /></span>
                         <span className="t flex-grow-1 min-w-0">{ch.title}</span>
 
-                        
-{sel.chapterId === ch.id && <span className="tree-active-pill">✓</span>}
+                        {sel.chapterId === ch.id && <span className="tree-active-pill">✓</span>}
 
-                        <button type="button" className="icon-mini" onClick={(e) => { e.stopPropagation(); toggleChapter(ch.id) }} aria-label={chapterOpen(ch.id) ? 'Collapse' : 'Expand'}>{chapterOpen(ch.id) ? <LuChevronDown /> : <LuChevronRight />}</button>
-                        <Kebab label={`Chapter options for ${ch.title}`} items={[
-                          { label: 'Edit Chapter', icon: <LuSquarePen />, onClick: () => act.editChapter(ch, u) },
-                          { label: 'Add Block', icon: <LuPlus />, onClick: () => act.addBlock(u.id, ch.id) },
-                          { label: 'Duplicate', icon: <LuCopy />, onClick: () => act.duplicate('chapter', ch.id) },
-                          { label: 'Move Up', icon: <LuArrowUp />, disabled: ci === 0, onClick: () => act.move('chapter', u.id, ci, ci - 1) },
-                          { label: 'Move Down', icon: <LuArrowDown />, disabled: ci === u.chapters.length - 1, onClick: () => act.move('chapter', u.id, ci, ci + 1) },
-                          { label: 'Delete Chapter', icon: <LuTrash2 />, danger: true, onClick: () => act.remove('chapter', ch.id) },
-                        ]} />
+                        <span className="tree-row-actions">
+                          <button type="button" className="icon-mini" onClick={(e) => { e.stopPropagation(); toggleChapter(ch.id) }} aria-label={chapterOpen(ch.id) ? 'Collapse' : 'Expand'}>{chapterOpen(ch.id) ? <LuChevronDown /> : <LuChevronRight />}</button>
+                          <Kebab label={`Chapter options for ${ch.title}`} items={[
+                            { label: 'Edit Chapter', icon: <LuSquarePen />, onClick: () => act.editChapter(ch, u) },
+                            { label: 'Add Block', icon: <LuPlus />, onClick: () => act.addBlock(u.id, ch.id) },
+                            { label: 'Duplicate', icon: <LuCopy />, onClick: () => act.duplicate('chapter', ch.id) },
+                            { label: 'Move Up', icon: <LuArrowUp />, disabled: ci === 0, onClick: () => act.move('chapter', u.id, ci, ci - 1) },
+                            { label: 'Move Down', icon: <LuArrowDown />, disabled: ci === u.chapters.length - 1, onClick: () => act.move('chapter', u.id, ci, ci + 1) },
+                            { label: 'Delete Chapter', icon: <LuTrash2 />, danger: true, onClick: () => act.remove('chapter', ch.id) },
+                          ]} />
+                        </span>
                       </div>
                       {chapterOpen(ch.id) && (
                         <ul className="tree-blocks">
@@ -206,16 +209,17 @@ export default function StructureTree({
                                   title={`${label}${b.visible === false ? ' (hidden from students)' : ''}`}
                                   aria-current={isBlockActive ? 'true' : undefined}
                                 >
-                                  <LuGripVertical className="grip d-none d-lg-block" aria-hidden="true" />
                                   <BlockBadge type={b.type} />
                                   <span className="min-w-0 flex-grow-1 tree-block-line"><span className="t">{label}</span>{b.visible === false && <span className="tree-hidden-tag">hidden</span>}</span>
-                                  {hasSecs && <button type="button" className="icon-mini tree-sec-toggle" onClick={(e) => { e.stopPropagation(); toggleSec(b.id) }} aria-label={secOpen ? `Collapse sections of ${label}` : `Expand sections of ${label}`} aria-expanded={secOpen}>{secOpen ? <LuChevronDown /> : <LuChevronRight />}</button>}
-                                  <Kebab label={`Block options for ${label}`} items={[
-                                    { label: 'Duplicate', icon: <LuCopy />, onClick: () => act.duplicate('block', b.id) },
-                                    { label: 'Move Up', icon: <LuArrowUp />, disabled: bi === 0, onClick: () => act.move('block', ch.id, bi, bi - 1) },
-                                    { label: 'Move Down', icon: <LuArrowDown />, disabled: bi === ch.blocks.length - 1, onClick: () => act.move('block', ch.id, bi, bi + 1) },
-                                    { label: 'Delete Block', icon: <LuTrash2 />, danger: true, onClick: () => act.remove('block', b.id) },
-                                  ]} />
+                                  <span className="tree-row-actions">
+                                    {hasSecs && <button type="button" className="icon-mini tree-sec-toggle" onClick={(e) => { e.stopPropagation(); toggleSec(b.id) }} aria-label={secOpen ? `Collapse sections of ${label}` : `Expand sections of ${label}`} aria-expanded={secOpen}>{secOpen ? <LuChevronDown /> : <LuChevronRight />}</button>}
+                                    <Kebab label={`Block options for ${label}`} items={[
+                                      { label: 'Duplicate', icon: <LuCopy />, onClick: () => act.duplicate('block', b.id) },
+                                      { label: 'Move Up', icon: <LuArrowUp />, disabled: bi === 0, onClick: () => act.move('block', ch.id, bi, bi - 1) },
+                                      { label: 'Move Down', icon: <LuArrowDown />, disabled: bi === ch.blocks.length - 1, onClick: () => act.move('block', ch.id, bi, bi + 1) },
+                                      { label: 'Delete Block', icon: <LuTrash2 />, danger: true, onClick: () => act.remove('block', b.id) },
+                                    ]} />
+                                  </span>
                                 </div>
                                 {secOpen && (
                                   <ul className="tree-sections" aria-label={`Sections in ${label}`}>

@@ -1,12 +1,13 @@
 /**
  * RK Study Zone — "Save PDF" for a chapter (A4, opens the browser print dialog → Save as PDF)
  *
- * What changed (fixes blank pages / missing content):
+ * Publication / PowerPoint-infographic print layout:
  *  - Every block type is read from its REAL data fields (heading, body, items, example …).
- *  - Custom HTML / JSON lessons are copied exactly as the student sees them (including what their scripts built),
- *    isolated in a Shadow DOM so their CSS cannot leak into — or be broken by — the page.
- *  - "100vh" heights, fixed / sticky elements and animations are neutralised, big blocks are allowed to break across
- *    pages (no more half-empty pages), small cards are kept together.
+ *  - Custom HTML / JSON Studio lessons are rendered in isolated Shadow DOM with a full infographic-style
+ *    print stylesheet (styled section cards, bold large headings & Odia subheadings, bordered shaded tables
+ *    with repeating thead and non-splitting rows, callouts, formula & example boxes, and compact image sizing).
+ *  - Smart page-break control prevents giant half-page whitespace gaps while keeping headings with content
+ *    and keeping table rows, figures, and compact cards intact.
  */
 import { frameProps } from './blockRender'
 import { findSectionGroup } from './sectionFinder'
@@ -61,20 +62,93 @@ export function shadowCss(css = '') {
 }
 const fontFaces = (css = '') => (String(css).match(/@font-face\s*{[^}]*}/gi) || []).join('\n')
 
+/**
+ * Full PowerPoint / Infographic Print CSS for Shadow DOM lesson blocks (JSON Studio & Custom HTML).
+ * Uses crisp borders + exact-print tinted backgrounds so tables, cards, pills, and headings look
+ * polished both with and without Chrome's "Background graphics" toggle.
+ */
 const PRINT_SHADOW_CSS = `
-:host{display:block}
-.rk-body{display:block;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;margin:0}
-*{-webkit-print-color-adjust:exact;print-color-adjust:exact;animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;animation-fill-mode:forwards!important;transition:none!important}
+:host{display:block;font-family:Inter,"Noto Sans Oriya",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#0f172a}
+.rk-body{display:block;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;margin:0;padding:0;background:transparent!important;color:#1e293b;font-family:Inter,"Noto Sans Oriya",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:10.5pt;line-height:1.55}
+*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;box-sizing:border-box;animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;animation-fill-mode:forwards!important;transition:none!important}
+
+/* Hide interactive / builder-only controls */
+.js-note-btn,.js-media-ctl,.js-yt,.js-yt-link,.js-tools,.js-el-tools,.js-mini,.js-row-ctl,.js-inline-img-row,.js-img-add-more,.js-img-card-tools,.js-img-form,.js-img-alt-tag,.js-grip{display:none!important}
+.js-yt-print{display:block!important;margin:6px 0;padding:6px 10px;background:#f8fafc!important;border:1px solid #cbd5e1;border-left:3.5px solid #dc2626;border-radius:6px;font-size:9.5pt;color:#334155;overflow-wrap:anywhere}
+
+/* JSON Studio infographic container & section cards */
+.json-artboard-content{max-height:none!important;overflow:visible!important;background:transparent!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important}
+.json-artboard-content .js-sec{display:block;position:relative;background:#ffffff!important;border:1.25px solid #cbd5e1;border-top:3.5px solid #1d4ed8;border-radius:9px;padding:12px 15px;margin:0 0 12px;break-inside:auto;page-break-inside:auto}
+.json-artboard-content .js-sec.js-structured-header{background:linear-gradient(135deg,#eff6ff 0%,#e0f2fe 100%)!important;border:1.5px solid #93c5fd;border-left:5px solid #1d4ed8;border-top:1.5px solid #93c5fd;padding:14px 16px;break-inside:avoid;page-break-inside:avoid}
+.json-artboard-content .js-sec.js-heading-table{border-top-color:#1e40af}
+.json-artboard-content .js-sec.js-callout-formula{background:#f0fdfa!important;border-color:#99f6e4;border-top-color:#0d9488}
+.json-artboard-content .js-sec.js-heading-example{background:#fffbeb!important;border-color:#fde68a;border-top-color:#d97706}
+.json-artboard-content .js-sec.js-heading-list{border-top-color:#0284c7}
+.json-artboard-content .js-sec.js-heading-image{border-top-color:#7c3aed}
+
+/* Infographic pill badge */
+.json-artboard-content .js-pill{display:inline-block;font-size:8.5pt;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#1d4ed8!important;background:#dbeafe!important;border:1px solid #93c5fd;border-radius:999px;padding:2.5px 10px;margin:0 0 6px;break-after:avoid;page-break-after:avoid}
+
+/* Prominent, bold headings & Odia subheadings */
+.json-artboard-content .js-h{font-size:15.5pt!important;font-weight:800!important;color:#0f172a!important;line-height:1.28;margin:2px 0 6px;padding-bottom:5px;border-bottom:1.5px solid #dbeafe;break-after:avoid;page-break-after:avoid}
+.json-artboard-content .js-structured-header .js-h{font-size:17.5pt!important;border-bottom-color:#93c5fd}
+.json-artboard-content .js-odia-h{font-size:12.5pt!important;font-weight:700!important;color:#1e3a8a!important;background:#eff6ff!important;border-left:3.5px solid #2563eb;border-radius:4px;padding:5px 10px;margin:4px 0 8px;line-height:1.45;break-after:avoid;page-break-after:avoid}
+.json-artboard-content .js-sub{font-size:12pt!important;font-weight:700!important;color:#1e40af!important;margin:4px 0 7px;line-height:1.38;break-after:avoid;page-break-after:avoid}
+.json-artboard-content .js-odia-text{font-size:10.3pt;color:#1e293b!important;background:#f8fafc!important;border:1px solid #e2e8f0;border-left:3.5px solid #0ea5e9;border-radius:5px;padding:6px 10px;margin:5px 0 8px;line-height:1.55}
+.json-artboard-content .js-odia-note{background:#fefce8!important;border-color:#fde047;border-left:3.5px solid #ca8a04;color:#422006!important;font-weight:600;margin-top:8px}
+
+/* Paragraphs, lists, bold emphasis */
+.json-artboard-content .js-pi{margin:0 0 8px}
+.json-artboard-content .js-p{font-size:10.5pt;color:#1e293b!important;margin:0 0 5px;line-height:1.56}
+.json-artboard-content strong,.json-artboard-content b{font-weight:700!important;color:#0f172a!important}
+.json-artboard-content .js-list{margin:6px 0 6px 0;padding-left:20px;color:#1e293b}
+.json-artboard-content .js-list li{margin:0 0 6px;padding-left:2px;break-inside:avoid;page-break-inside:avoid}
+.json-artboard-content .js-list li::marker{color:#1d4ed8;font-weight:700}
+.json-artboard-content .js-list.number{list-style-type:decimal}
+.json-artboard-content .js-list.check{list-style-type:"✓ "}
+.json-artboard-content .js-li-body > div:first-child{font-size:10.5pt;line-height:1.52}
+
+/* Formula & Example infographic cards */
+.json-artboard-content .js-fbox{background:#ffffff!important;border:1.25px solid #5eead4;border-left:4px solid #0d9488;border-radius:7px;padding:9px 12px;margin:7px 0;break-inside:avoid;page-break-inside:avoid}
+.json-artboard-content .js-formula{font-size:12pt;font-weight:800;color:#0f766e!important;margin-bottom:4px}
+.json-artboard-content .js-expl{font-size:10pt;color:#334155!important}
+.json-artboard-content .js-ex-item{background:#ffffff!important;border:1.25px solid #fcd34d;border-left:4px solid #d97706;border-radius:7px;padding:9px 12px;margin:7px 0;break-inside:avoid;page-break-inside:avoid}
+.json-artboard-content .js-ex-title{font-size:11.5pt;font-weight:700;color:#92400e!important;margin-bottom:4px}
+.json-artboard-content .js-ex-body{font-size:10.3pt;color:#1e293b!important;line-height:1.5}
+
+/* Professional Tables: crisp borders, shaded headers & alternating rows, zero broken cells */
+.tbl-scroll,.tbl-scroll.responsive,.js-table-scroll,.js-table-wrap,.table-responsive{overflow:visible!important;max-width:100%!important;margin:8px 0!important;border-radius:0!important}
+table,.tbl,.js-table{width:100%!important;border-collapse:collapse!important;border-spacing:0!important;table-layout:auto!important;margin:6px 0 8px!important;font-size:9.6pt!important;line-height:1.42!important;border:1.5px solid #64748b!important;background:#ffffff!important}
+thead{display:table-header-group!important}
+tfoot{display:table-footer-group!important}
+tr{break-inside:avoid!important;page-break-inside:avoid!important}
+table th,.tbl th,.js-table th{background:#1e3a8a!important;color:#ffffff!important;font-weight:700!important;font-size:9.8pt!important;padding:7px 9px!important;border:1px solid #1e3a8a!important;text-align:left!important;vertical-align:middle!important;min-width:0!important;word-break:break-word;overflow-wrap:break-word}
+table td,.tbl td,.js-table td{padding:6.5px 9px!important;border:1px solid #cbd5e1!important;color:#1e293b!important;vertical-align:top!important;min-width:0!important;word-break:break-word;overflow-wrap:break-word}
+table tbody tr:nth-child(odd) td,.js-table tbody tr:nth-child(odd) td{background:#ffffff!important}
+table tbody tr:nth-child(even) td,.js-table tbody tr:nth-child(even) td{background:#f1f5f9!important}
+table tbody tr td:first-child,.js-table tbody tr td:first-child{font-weight:600;color:#0f172a!important;background:#f8fafc!important}
+table tbody tr:nth-child(even) td:first-child,.js-table tbody tr:nth-child(even) td:first-child{background:#e2e8f0!important}
+
+/* Images & Infographics: fit cleanly without leaving giant white gaps */
 img,svg,video{max-width:100%;height:auto}
-img,figure,tr,blockquote,li{break-inside:avoid;page-break-inside:avoid}
-pre{break-inside:auto;white-space:pre-wrap;word-break:break-word;overflow:visible;max-width:100%;padding:9px 11px;margin:8px 0;background:#f8fafc;color:#0f172a;border:1px solid #cbd5e1;border-radius:6px;font:9pt/1.45 "JetBrains Mono",Consolas,"Courier New",monospace}
-pre code{background:none;border:0;padding:0;font:inherit;color:inherit;white-space:inherit}
-code{font-family:"JetBrains Mono",Consolas,"Courier New",monospace;font-size:.92em;background:#eef2ff;border:1px solid #c7d2fe;border-radius:4px;padding:0 4px;color:#1e1b4b}
-.pdf-export .tbl-scroll,.pdf-export .tbl-scroll.responsive,.pdf-export .js-table-wrap,.pdf-export .table-responsive{overflow:visible!important;max-width:100%!important}
-.pdf-export .tbl,.pdf-export .js-table{width:100%!important;table-layout:auto!important}
-.pdf-export .tbl th,.pdf-export .tbl td,.pdf-export .js-table th,.pdf-export .js-table td{min-width:0!important}
-.pdf-export .json-artboard-content{max-height:none!important;overflow:visible!important}
-h1,h2,h3,h4,h5{break-after:avoid;page-break-after:avoid}
+.js-inline-images{display:block;margin:8px 0 4px}
+.js-inline-img-item{margin:6px 0 8px;padding:8px 10px;background:#f8fafc!important;border:1px solid #cbd5e1;border-radius:8px;text-align:center;break-inside:avoid;page-break-inside:avoid}
+.js-inline-img-head{font-size:10.5pt;font-weight:700;color:#1e3a8a!important;margin-bottom:5px;text-align:left;break-after:avoid}
+.js-media,.js-img,figure{margin:6px auto;text-align:center;break-inside:avoid;page-break-inside:avoid}
+.js-img img,figure img{max-width:96%!important;max-height:360px!important;width:auto!important;height:auto!important;object-fit:contain;display:block;margin:0 auto;border-radius:6px;border:1px solid #cbd5e1}
+.js-caption,figcaption{font-size:9pt;color:#475569!important;font-style:italic;margin-top:4px;text-align:center}
+.js-split{display:flex;gap:12px;align-items:flex-start}
+.js-split.js-right{flex-direction:row-reverse}
+.js-split > .js-media{flex:0 0 48%;max-width:48%}
+.js-split > .js-split-text{flex:1 1 auto;min-width:0}
+
+/* Code blocks & generic headings */
+blockquote{border-left:3.5px solid #2563eb;background:#f8fafc!important;padding:7px 11px;margin:8px 0;border-radius:4px;break-inside:avoid;page-break-inside:avoid}
+pre{break-inside:auto;white-space:pre-wrap;word-break:break-word;overflow:visible;max-width:100%;padding:9px 11px;margin:8px 0;background:#f8fafc!important;color:#0f172a!important;border:1px solid #cbd5e1;border-radius:6px;font:9pt/1.45 "JetBrains Mono",Consolas,"Courier New",monospace}
+pre code{background:none!important;border:0;padding:0;font:inherit;color:inherit;white-space:inherit}
+code{font-family:"JetBrains Mono",Consolas,"Courier New",monospace;font-size:.92em;background:#eef2ff!important;border:1px solid #c7d2fe;border-radius:4px;padding:0 4px;color:#1e1b4b!important}
+h1,h2,h3,h4,h5{break-after:avoid;page-break-after:avoid;font-weight:700;color:#0f172a}
+h1{font-size:18pt}h2{font-size:15pt}h3{font-size:13pt}h4{font-size:11.5pt}
 `
 
 const READY = ['heading-paragraph', 'heading-image', 'heading-list', 'heading-example', 'multi-heading', 'image-to-text']
@@ -157,7 +231,7 @@ export function playgroundHtml(block) {
 export function exercisesHtml(block) {
   const list = exercisesOf(block?.data?.json)
   if (!list.length) return ''
-  const body = list.map((q, i) => `<li class="pdf-ex-q"><div class="pdf-ex-text">${cleanHtml(richHtml(q.question))}</div><ol class="pdf-ex-opts" type="A">${q.options.filter((o) => String(o).trim()).map((o) => `<li>${cleanHtml(richHtml(o))}</li>`).join('')}</ol></li>`).join('')
+  const body = list.map((q) => `<li class="pdf-ex-q"><div class="pdf-ex-text">${cleanHtml(richHtml(q.question))}</div><ol class="pdf-ex-opts" type="A">${q.options.filter((o) => String(o).trim()).map((o) => `<li>${cleanHtml(richHtml(o))}</li>`).join('')}</ol></li>`).join('')
   return `<div class="pdf-block pdf-exercise-block"><h2 class="pdf-block-heading">Practice Exercise</h2><ol class="pdf-ex-list">${body}</ol></div>`
 }
 
@@ -170,31 +244,41 @@ function frameParts(block, snap) {
 }
 
 const PAGE_CSS = `
-@page{size:A4 portrait;margin:14mm 13mm 16mm 13mm;@bottom-right{content:"Page " counter(page);font-size:9pt;color:#64748b}}
-*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@page{size:A4 portrait;margin:12mm 12mm 14mm 12mm;@bottom-right{content:"Page " counter(page);font-size:8.5pt;color:#64748b;font-weight:600}}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
 html,body{margin:0;padding:0;background:#fff}
-body{font-family:Inter,"Noto Sans Oriya",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1e293b;line-height:1.55;font-size:11pt}
-.pdf-header{border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
-.pdf-brand{font-size:14pt;font-weight:800;color:#1e3a8a}.pdf-meta{font-size:9pt;color:#64748b;text-align:right}
-.pdf-chapter-banner{background:#f8fafc;border-left:4px solid #2563eb;padding:12px 16px;margin-bottom:18px;border-radius:4px;break-inside:avoid}
-.pdf-chapter-banner h1{font-size:20pt;font-weight:700;color:#0f172a;margin:0 0 4px}.pdf-chapter-banner p{color:#475569;font-size:10.5pt;margin:0}
-.pdf-block{margin:0 0 16px}
-.pdf-block-heading{font-size:14pt;font-weight:700;color:#1e293b;border-bottom:1px solid #e2e8f0;padding-bottom:5px;margin:0 0 9px;break-after:avoid}
-.pdf-sub-h{color:#1e3a8a;margin:12px 0 6px;break-after:avoid}
-.pdf-paragraph{font-size:11pt;color:#334155;margin-bottom:10px}.pdf-paragraph p{margin:0 0 8px}
-.pdf-image-wrap{text-align:center;margin:10px 0;break-inside:avoid}
-.pdf-img{max-width:92%;max-height:340px;object-fit:contain;border-radius:6px;border:1px solid #cbd5e1}
-.pdf-caption{font-size:9pt;color:#64748b;font-style:italic;margin-top:4px}
-.pdf-list{margin:6px 0 12px 22px;padding:0;color:#334155}.pdf-list li{margin-bottom:4px;break-inside:avoid}
-.pdf-example-box{background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:10px 13px;margin:10px 0;break-inside:avoid}
-.pdf-example-badge{display:inline-block;font-size:8.5pt;font-weight:700;text-transform:uppercase;background:#2563eb;color:#fff;padding:2px 8px;border-radius:4px;margin-bottom:5px}
-.pdf-table-title{font-size:13pt;margin:0 0 4px;color:#0f172a}.pdf-table-desc{font-size:10pt;color:#475569;margin:0 0 6px}
-.pdf-table{width:100%;border-collapse:collapse;margin:8px 0;font-size:10pt}.pdf-table caption{caption-side:bottom;font-size:9pt;color:#64748b;padding-top:4px}
-.pdf-table th{background:#1e40af;color:#fff;font-weight:600;padding:7px 9px;border:1px solid #1e3a8a;text-align:left}
-.pdf-table td{padding:7px 9px;border:1px solid #cbd5e1;color:#1e293b;vertical-align:top}.pdf-table tr{break-inside:avoid}.pdf-table tbody tr:nth-child(even) td{background:#f8fafc}
-.pdf-media-note{border:1px dashed #94a3b8;border-radius:6px;padding:9px 12px;color:#475569;font-size:10pt;break-inside:avoid}
+body{font-family:Inter,"Noto Sans Oriya",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1e293b;line-height:1.55;font-size:10.5pt}
+.pdf-header{border-bottom:2.5px solid #1d4ed8;padding-bottom:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.pdf-brand{font-size:14.5pt;font-weight:800;color:#1e3a8a;letter-spacing:-.01em}.pdf-meta{font-size:8.8pt;color:#475569;text-align:right;font-weight:500}
+.pdf-chapter-banner{background:linear-gradient(135deg,#1e3a8a 0%,#1d4ed8 100%)!important;color:#ffffff!important;border:1.5px solid #1e3a8a;border-left:6px solid #38bdf8;padding:14px 18px;margin-bottom:14px;border-radius:9px;break-inside:avoid}
+.pdf-chapter-banner h1{font-size:20pt;font-weight:800;color:#ffffff!important;margin:0 0 4px;line-height:1.25}.pdf-chapter-banner p{color:#dbeafe!important;font-size:10.5pt;margin:0}
+.pdf-block{margin:0 0 13px}
+.pdf-ready-block{background:#ffffff;border:1.25px solid #cbd5e1;border-top:3.5px solid #1d4ed8;border-radius:9px;padding:12px 15px}
+.pdf-block-heading{font-size:15.5pt;font-weight:800;color:#0f172a;border-bottom:1.5px solid #dbeafe;padding-bottom:5px;margin:0 0 9px;break-after:avoid;page-break-after:avoid}
+.pdf-sub-h{font-size:12.5pt;font-weight:700;color:#1e3a8a;margin:10px 0 6px;break-after:avoid;page-break-after:avoid}
+.pdf-paragraph{font-size:10.5pt;color:#1e293b;margin-bottom:8px;line-height:1.56}.pdf-paragraph p{margin:0 0 7px}
+.pdf-image-wrap{text-align:center;margin:8px 0;padding:8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;break-inside:avoid;page-break-inside:avoid}
+.pdf-img{max-width:96%;max-height:360px;object-fit:contain;border-radius:6px;border:1px solid #cbd5e1}
+.pdf-caption{font-size:9pt;color:#475569;font-style:italic;margin-top:4px}
+.pdf-list{margin:6px 0 10px 22px;padding:0;color:#1e293b}.pdf-list li{margin-bottom:5px;break-inside:avoid;page-break-inside:avoid}
+.pdf-example-box{background:#fffbeb!important;border:1.25px solid #fcd34d;border-left:4px solid #d97706;border-radius:7px;padding:10px 13px;margin:9px 0;break-inside:avoid;page-break-inside:avoid}
+.pdf-example-badge{display:inline-block;font-size:8.5pt;font-weight:800;text-transform:uppercase;background:#d97706!important;color:#fff!important;padding:2px 8px;border-radius:4px;margin-bottom:5px}
+.pdf-table-block{background:#ffffff;border:1.25px solid #cbd5e1;border-top:3.5px solid #1e40af;border-radius:9px;padding:12px 14px}
+.pdf-table-title{font-size:14pt;font-weight:800;margin:0 0 4px;color:#0f172a;break-after:avoid}.pdf-table-desc{font-size:10pt;color:#475569;margin:0 0 8px;break-after:avoid}
+.pdf-table{width:100%;border-collapse:collapse;border-spacing:0;margin:6px 0;font-size:9.8pt;line-height:1.45;border:1.5px solid #64748b}
+.pdf-table thead{display:table-header-group}
+.pdf-table tfoot{display:table-footer-group}
+.pdf-table caption{caption-side:bottom;font-size:9pt;color:#64748b;padding-top:4px}
+.pdf-table th{background:#1e3a8a!important;color:#ffffff!important;font-weight:700!important;font-size:10pt;padding:7.5px 9px;border:1px solid #1e3a8a;text-align:left;vertical-align:middle}
+.pdf-table td{padding:7px 9px;border:1px solid #cbd5e1;color:#1e293b;vertical-align:top;word-break:break-word;overflow-wrap:break-word}
+.pdf-table tr{break-inside:avoid;page-break-inside:avoid}
+.pdf-table tbody tr:nth-child(odd) td{background:#ffffff!important}
+.pdf-table tbody tr:nth-child(even) td{background:#f1f5f9!important}
+.pdf-table tbody tr td:first-child{font-weight:600;color:#0f172a;background:#f8fafc!important}
+.pdf-table tbody tr:nth-child(even) td:first-child{background:#e2e8f0!important}
+.pdf-media-note{border:1px dashed #94a3b8;background:#f8fafc;border-radius:6px;padding:9px 12px;color:#475569;font-size:10pt;break-inside:avoid}
 .pdf-slides{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pdf-slides figure{margin:0;break-inside:avoid}.pdf-slides img{width:100%;border-radius:6px;border:1px solid #cbd5e1}
-.pdf-frame{display:block;margin:0 0 14px}
+.pdf-frame{display:block;margin:0 0 12px}
 .pdf-code-kind{display:inline-block;font-size:8.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.03em;background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;padding:2px 8px;border-radius:4px;margin:0 0 8px}
 .pdf-code-label{font-size:9pt;font-weight:700;color:#475569;margin:8px 0 3px;break-after:avoid}
 .pdf-code{margin:0 0 8px;padding:9px 11px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;font:9pt/1.45 "JetBrains Mono",Consolas,"Courier New",monospace;color:#0f172a;white-space:pre-wrap;word-break:break-word;break-inside:auto}
@@ -202,7 +286,7 @@ pre{margin:8px 0 10px;padding:9px 11px;background:#f8fafc;border:1px solid #cbd5
 pre code{background:none;border:0;padding:0;font:inherit;color:inherit;white-space:inherit}
 code{font-family:"JetBrains Mono",Consolas,"Courier New",monospace;font-size:.92em;background:#eef2ff;border:1px solid #c7d2fe;border-radius:4px;padding:0 4px;color:#1e1b4b}
 .pdf-ex-list{margin:6px 0 0 20px;padding:0}.pdf-ex-q{margin:0 0 12px;break-inside:avoid}.pdf-ex-opts{margin:4px 0 0 18px;padding:0;list-style-type:upper-alpha}.pdf-ex-opts li{margin:2px 0}
-.pdf-footer{margin-top:24px;padding-top:8px;border-top:1px solid #e2e8f0;font-size:8.5pt;color:#94a3b8;display:flex;justify-content:space-between}
+.pdf-footer{margin-top:18px;padding-top:8px;border-top:1.5px solid #cbd5e1;font-size:8.5pt;color:#64748b;display:flex;justify-content:space-between}
 `
 
 /** Builds the print document. Returns { html, shadows } — shadows are attached to .pdf-frame hosts after load. */
@@ -235,7 +319,7 @@ export function buildChapterPrint({ chapter, unit, portal, snaps = {} }) {
     .filter(Boolean)
 
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${esc(chapter.title || 'Chapter')} — ${esc(portalName)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Oriya:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Oriya:wght@400;600;700&display=swap" rel="stylesheet">
 ${[...links].map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
 <style>${PAGE_CSS}\n${fontCss.join('\n')}</style></head><body class="pdf-export">
 <div class="pdf-header"><div class="pdf-brand">${esc(portalName)}</div><div class="pdf-meta">${unit?.title ? `<div>Unit: ${esc(unit.title)}</div>` : ''}<div>Downloaded from RK Study Zone</div></div></div>
@@ -246,7 +330,7 @@ ${[...links].map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
   return { html, shadows }
 }
 
-/** Fill each .pdf-frame host with its isolated lesson (Shadow DOM) and keep small cards together */
+/** Fill each .pdf-frame host with its isolated lesson (Shadow DOM) and keep compact cards together */
 export function mountShadows(doc, shadows) {
   doc.querySelectorAll('.pdf-frame').forEach((host) => {
     const s = shadows[Number(host.getAttribute('data-shadow'))]
@@ -257,14 +341,25 @@ export function mountShadows(doc, shadows) {
   })
 }
 
-/** Keep cards / sections together when they fit on a page; long ones flow naturally. Call after images / fonts loaded. */
+/** Keep only compact cards/sections together (< 340px) so taller sections and tables flow naturally without leaving giant white gaps. */
 export function keepCardsTogether(doc) {
   doc.querySelectorAll('.pdf-frame').forEach((host) => {
     const wrap = host.shadowRoot?.querySelector('.rk-body')
     if (!wrap) return
     try {
       findSectionGroup(wrap).forEach((el) => {
-        if (el.offsetHeight > 0 && el.offsetHeight < 900) el.style.breakInside = 'avoid'
+        if (el.querySelector('table')) {
+          el.style.breakInside = 'auto'
+          el.style.pageBreakInside = 'auto'
+          return
+        }
+        if (el.offsetHeight > 0 && el.offsetHeight < 340) {
+          el.style.breakInside = 'avoid'
+          el.style.pageBreakInside = 'avoid'
+        } else {
+          el.style.breakInside = 'auto'
+          el.style.pageBreakInside = 'auto'
+        }
       })
     } catch { /* ignore */ }
   })
@@ -302,7 +397,7 @@ export async function downloadChapterPdf({ chapter, unit, portal, snaps }) {
 
   const iframe = document.createElement('iframe')
   iframe.setAttribute('aria-hidden', 'true')
-  iframe.style.cssText = 'position:fixed;left:-10000px;top:0;width:700px;height:1000px;border:0;visibility:hidden'
+  iframe.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;visibility:hidden'
   document.body.appendChild(iframe)
   const cleanup = () => { try { iframe.remove() } catch { /* already removed */ } }
 

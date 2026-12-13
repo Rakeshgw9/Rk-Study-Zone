@@ -2020,7 +2020,11 @@
     }
 
     .json-artboard-content .js-sec {
-        break-inside: avoid-page;
+        break-inside: auto;
+        page-break-inside: auto;
+    }
+    .json-artboard-content .js-table thead {
+        display: table-header-group;
     }
 }
 

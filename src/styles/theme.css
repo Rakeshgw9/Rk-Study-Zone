@@ -2662,3 +2662,59 @@ button { font-family: inherit; }
     padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+
+
+/* ============================================================
+   RK Study Zone — Full-Screen Natural MCQ Exam & Global Study Tools Fixes
+   ============================================================ */
+
+/* Screenshot 3: True full-screen edge-to-edge natural exam without popup frame */
+.mcq-exam-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: #07132c !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+}
+.mcq-exam-modal-container {
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+
+/* Screenshot 9: Study Tools / Teaching Toolbar above all overlays + zero text selection while drawing */
+.teaching-floating-toolbar {
+  z-index: 2110 !important;
+}
+.teaching-floating-toolbar .tt-close-btn:hover {
+  background: rgba(244, 63, 94, 0.22);
+  color: #fda4af;
+}
+body.rk-annotating,
+body.rk-annotating * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+body.rk-annotating .teaching-text-input {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+@media print {
+  .teaching-floating-toolbar,
+  .teaching-annotation-overlay,
+  .teaching-text-container {
+    display: none !important;
+  }
+}
