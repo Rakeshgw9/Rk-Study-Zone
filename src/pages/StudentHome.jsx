@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CourseGridSkeleton, PageLoader } from '../components/ui/Loaders'
-import { LuArrowRight, LuBookmark, LuBookOpen, LuChartColumn, LuCircleAlert, LuInfo, LuSearch, LuTrophy } from 'react-icons/lu'
+import { LuArrowRight, LuBookmark, LuBookOpen, LuChartColumn, LuCircleAlert, LuInfo, LuSearch, LuTarget, LuTrophy } from 'react-icons/lu'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import StudentHeader from '../components/student/StudentHeader'
 import { portalVisual } from '../components/portalIcon'
@@ -10,6 +10,7 @@ import { overallProgress, visibleContent } from '../lib/progress'
 import { loadPublished } from '../services/contentService'
 import { listActivePortals } from '../services/portalService'
 import { plural } from '../lib/blockLabel'
+import { extractPortalMcqs } from '../lib/mcqBank'
 import PortalDetailsModal from '../components/student/PortalDetailsModal'
 import StudentOverview from '../components/student/StudentOverview'
 import TeacherBadge from '../components/student/TeacherBadge'
@@ -54,9 +55,9 @@ export default function StudentHome() {
   if (loading) return <PageLoader />
   if (!user) return <Navigate to="/" replace />
 
-  const onNav = (k) => setParams(k === 'progress' || k === 'bookmarks' ? { tab: k } : k === 'notes' ? { tab: 'bookmarks' } : k === 'practice' || k === 'mock' ? { tab: 'progress' } : {})
+  const onNav = (k) => setParams(k === 'progress' || k === 'bookmarks' || k === 'mcqs' ? { tab: k } : k === 'notes' ? { tab: 'bookmarks' } : k === 'practice' || k === 'mock' ? { tab: 'mcqs' } : {})
   const open = (x, chId) => navigate(`/learn/${x.portal.id}${chId ? `/${chId}` : x.sd.lastChapterId ? `/${x.sd.lastChapterId}` : ''}`)
-  const active = tab === 'progress' ? 'progress' : tab === 'bookmarks' ? 'bookmarks' : 'courses'
+  const active = tab === 'progress' ? 'progress' : tab === 'bookmarks' ? 'bookmarks' : tab === 'mcqs' ? 'mcqs' : 'courses'
 
   return (
     <div className="st-shell">
@@ -67,7 +68,7 @@ export default function StudentHome() {
           <div className="ui-input-icon d-md-none w-100"><LuSearch /><input className="ui-input" placeholder="Search courses…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         </div>
         <div className="ui-tabs mb-3" role="tablist">
-          {[['courses', 'My Courses', LuBookOpen], ['progress', 'Progress & Scores', LuChartColumn], ['bookmarks', 'Bookmarks', LuBookmark]].map(([k, l, I]) => (
+          {[['courses', 'My Courses', LuBookOpen], ['mcqs', 'MCQ Bank', LuTarget], ['progress', 'Progress & Scores', LuChartColumn], ['bookmarks', 'Bookmarks', LuBookmark]].map(([k, l, I]) => (
             <button key={k} role="tab" aria-selected={active === k} className={`ui-tab ${active === k ? 'on' : ''}`} onClick={() => onNav(k)}><I /> <span>{l}</span></button>
           ))}
         </div>
@@ -115,6 +116,52 @@ export default function StudentHome() {
                     )
                   })}
                 </div>
+              ) : active === 'mcqs' ? (
+                (() => {
+                  const mcqCourses = filtered
+                    .map((x) => ({ x, bank: extractPortalMcqs(x.content, x.sd?.scores, x.sd?.attempts) }))
+                    .filter(({ bank }) => bank.totalQuestions > 0)
+                  if (!mcqCourses.length) {
+                    return (
+                      <div className="st-empty">
+                        <LuTarget />
+                        <b>No MCQs available yet</b>
+                        <span>Published unit-wise and chapter-wise MCQs will appear here.</span>
+                      </div>
+                    )
+                  }
+                  return (
+                    <div className="mcqb-dir-grid">
+                      {mcqCourses.map(({ x, bank }) => {
+                        const { Icon, tone } = portalVisual(x.portal)
+                        return (
+                          <button
+                            key={x.portal.id}
+                            type="button"
+                            className="mcqb-dir-card"
+                            onClick={() => navigate(`/learn/${x.portal.id}/mcqs`)}
+                          >
+                            <div className={`mcqb-dir-cover tone-${tone}`}>
+                              {x.portal.coverUrl && <img src={x.portal.coverUrl} alt="" loading="lazy" decoding="async" />}
+                              <span className="fs-2"><Icon /></span>
+                              <span className="mcqb-dir-qbadge"><LuTarget /> {bank.totalQuestions} MCQs</span>
+                            </div>
+                            <div className="mcqb-dir-body">
+                              <b>{x.portal.name}</b>
+                              <span className="mcqb-dir-meta">
+                                {plural(bank.totalUnits, 'unit')} · {plural(bank.totalChapters, 'chapter')} · {plural(bank.totalBlocks, 'MCQ set')}
+                              </span>
+                              <div className="mcqb-dir-foot">
+                                <span>Study Answers &amp; Take Exam</span>
+                                <LuArrowRight />
+                              </div>
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )
+                })()
               ) : active === 'progress' ? (
                 <div className="st-table-card">
                   {filtered.map((x) => {

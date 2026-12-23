@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LuCopy, LuEllipsisVertical, LuPencil, LuSettings2, LuShare2, LuSquareArrowOutUpRight, LuTrash2 } from 'react-icons/lu'
+import { LuCopy, LuEllipsisVertical, LuPencil, LuSettings2, LuShare2, LuSquareArrowOutUpRight, LuTarget, LuTrash2 } from 'react-icons/lu'
 import { portalVisual } from './portalIcon'
 
 function Thumb({ portal }) {
@@ -75,6 +75,7 @@ export default function PortalTable({ portals, onEdit, onOpen, onDetails, onDupl
                 <td className="text-center pe-4">
                   <div className="d-inline-flex gap-2">
                     <button className="action-btn" onClick={() => onEdit(p)} aria-label={`Edit ${p.name}`} title="Edit content (Portal builder)"><LuPencil /></button>
+                    <button className="action-btn" onClick={() => window.open(`${window.location.pathname}#/learn/${p.id}/mcqs${p.publishedAt ? '' : '?draft=1'}`, '_blank', 'noopener')} aria-label={`Open MCQ Bank for ${p.name}`} title="Open MCQ Bank (Study & Exam)"><LuTarget /></button>
                     <button className="action-btn action-open" onClick={() => onOpen(p)} aria-label={`Open ${p.name}`} title="Open student view"><LuSquareArrowOutUpRight /></button>
                     {more(p)}
                   </div>
@@ -104,6 +105,7 @@ export default function PortalTable({ portals, onEdit, onOpen, onDetails, onDupl
                   </div>
                   <div className="d-flex gap-2">
                     <button className="action-btn" onClick={() => onEdit(p)} aria-label={`Edit ${p.name}`}><LuPencil /></button>
+                    <button className="action-btn" onClick={() => window.open(`${window.location.pathname}#/learn/${p.id}/mcqs${p.publishedAt ? '' : '?draft=1'}`, '_blank', 'noopener')} aria-label={`Open MCQ Bank for ${p.name}`} title="Open MCQ Bank (Study & Exam)"><LuTarget /></button>
                     <button className="action-btn action-open" onClick={() => onOpen(p)} aria-label={`Open ${p.name}`}><LuSquareArrowOutUpRight /></button>
                     {more(p)}
                   </div>

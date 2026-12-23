@@ -20,6 +20,7 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const BuilderPage = lazy(() => import('./pages/BuilderPage'))
 const LessonPage = lazy(() => import('./pages/LessonPage'))
 const StudentHome = lazy(() => import('./pages/StudentHome'))
+const McqBankPage = lazy(() => import('./pages/McqBankPage'))
 const StudentNotificationsPage = lazy(() => import('./pages/NotificationsPage'))
 const AdminNotificationsPage = lazy(() => import('./pages/NotificationsPage').then((m) => ({ default: m.AdminNotificationsPage })))
 const MessagesPage = lazy(() => import('./pages/MessagesPage'))
@@ -53,6 +54,8 @@ export default function App() {
                 <Route path="/admin/builder/:portalId" element={<BuilderPage />} />
                 <Route path="/notifications" element={<StudentNotificationsPage />} />
                 <Route path="/learn" element={<StudentHome />} />
+                <Route path="/mcqs" element={<McqBankPage />} />
+                <Route path="/learn/:portalId/mcqs" element={<McqBankPage />} />
                 <Route path="/learn/:portalId" element={<LessonPage />} />
                 <Route path="/learn/:portalId/:chapterId" element={<LessonPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

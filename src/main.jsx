@@ -13,6 +13,7 @@ import './styles/notifications.css'
 import './styles/chat.css'
 import './styles/phase2.css'
 import './styles/prepAndSyllabus.css'
+import './styles/mcqBank.css'
 import App from './App.jsx'
 
 

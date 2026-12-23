@@ -1114,6 +1114,22 @@ export default function LessonPage() {
                 <b>Bookmarks</b>
               </button>
             </div>
+            <button
+              type="button"
+              className="tools-syllabus"
+              onClick={() => {
+                setToolsDrawerOpen(false)
+                navigate(`/learn/${portalId}/mcqs?unit=${encodeURIComponent(unit.id)}&chapter=${encodeURIComponent(chapter.id)}${isDraft ? '&draft=1' : ''}`)
+              }}
+            >
+              <span className="ti purple">
+                <LuTarget />
+              </span>
+              <span className="min-w-0">
+                <b>MCQ Bank (Read &amp; Exam)</b>
+                <small>Unit &amp; chapter-wise answers + test</small>
+              </span>
+            </button>
             {portal.hasSyllabus && (
               <button
                 type="button"
